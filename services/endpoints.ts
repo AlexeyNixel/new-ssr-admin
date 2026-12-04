@@ -38,4 +38,5 @@ export const API_ENDPOINTS = {
   feedback: '/api/feedback/',
 
   shortLink: '/api/short-link/',
+  metricsViews: '/api/metrics/views',
 };

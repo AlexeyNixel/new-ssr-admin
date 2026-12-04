@@ -3,6 +3,7 @@ import type { TableColumn, TableRow } from '@nuxt/ui';
 import { ListRowActions, ListThumb, ListVisibilityBadge, UBadge, UIcon } from '#components';
 import { usePostApi } from '~~/services/api/post.api';
 import { useDepartmentApi } from '~~/services/api/department.api';
+import { useMetricsApi } from '~~/services/api/metrics.api';
 import type { Post } from '~~/services/types/post.type';
 import type { Meta } from '~~/services/api';
 
@@ -11,6 +12,7 @@ const PAGE_SIZE = 20;
 
 const postApi = usePostApi();
 const departmentApi = useDepartmentApi();
+const metricsApi = useMetricsApi();
 const toast = useToast();
 const { copy } = useClipboard();
 
@@ -23,6 +25,23 @@ const loading = ref(false);
 // Бэкенд отдаёт только одно отношение (include=preview), отдел берём из справочника
 const departmentTitles = ref<Record<string, string>>({});
 const counts = reactive({ all: 0, published: 0 });
+
+// Просмотры за 30 дней: `/post/<slug>` → число. Пусто, если Umami не настроен —
+// тогда колонка показывает прочерк, а не ломает список.
+const views = ref<Record<string, number>>({});
+const viewsDays = ref(30);
+
+const fetchViews = async () => {
+  try {
+    const res = await metricsApi.getViews(30);
+    views.value = res?.views ?? {};
+    viewsDays.value = res?.days ?? 30;
+  } catch {
+    views.value = {};
+  }
+};
+
+const postViews = (post: Post) => views.value[`/post/${post.slug}`] ?? 0;
 
 const fetchPosts = async () => {
   loading.value = true;
@@ -58,6 +77,7 @@ const fetchCounts = async () => {
 await Promise.all([
   fetchPosts(),
   fetchCounts(),
+  fetchViews(),
   departmentApi
     .getAllDepartments({ limit: 100 })
     .then((res) => {
@@ -173,6 +193,18 @@ const columns: TableColumn<Post>[] = [
               `Мероприятие ${formatDate(`${row.original.eventDate.slice(0, 10)}T00:00:00`)}`,
             ])
           : null,
+      ]);
+    },
+  },
+  {
+    id: 'views',
+    header: 'Просмотры',
+    meta: { class: { th: 'w-28 text-right', td: 'w-28 text-right' } },
+    cell: ({ row }) => {
+      const count = postViews(row.original);
+      return h('div', { class: 'whitespace-nowrap' }, [
+        h('p', { class: 'tabular-nums font-medium text-highlighted' }, count.toLocaleString('ru-RU')),
+        h('p', { class: 'text-xs text-dimmed' }, `за ${viewsDays.value} дн.`),
       ]);
     },
   },
