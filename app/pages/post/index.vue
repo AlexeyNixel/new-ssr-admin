@@ -4,6 +4,7 @@ import { ListRowActions, ListThumb, ListVisibilityBadge, UBadge, UIcon } from '#
 import { usePostApi } from '~~/services/api/post.api';
 import { useDepartmentApi } from '~~/services/api/department.api';
 import { useMetricsApi } from '~~/services/api/metrics.api';
+import type { ViewsStatus } from '~~/services/api/metrics.api';
 import type { Post } from '~~/services/types/post.type';
 import type { Meta } from '~~/services/api';
 
@@ -26,22 +27,44 @@ const loading = ref(false);
 const departmentTitles = ref<Record<string, string>>({});
 const counts = reactive({ all: 0, published: 0 });
 
-// Просмотры за 30 дней: `/post/<slug>` → число. Пусто, если Umami не настроен —
-// тогда колонка показывает прочерк, а не ломает список.
+// Просмотры за 30 дней: `/post/<slug>` → число. Если Umami не настроен или
+// недоступен — показываем «—» и причину в шапке колонки, а не ложные нули.
 const views = ref<Record<string, number>>({});
 const viewsDays = ref(30);
+const viewsStatus = ref<ViewsStatus>('ok');
+const viewsError = ref<string>();
 
 const fetchViews = async () => {
   try {
     const res = await metricsApi.getViews(30);
     views.value = res?.views ?? {};
     viewsDays.value = res?.days ?? 30;
+    viewsStatus.value = res?.status ?? 'ok';
+    viewsError.value = res?.error;
   } catch {
     views.value = {};
+    viewsStatus.value = 'request-failed';
+    viewsError.value = 'Запрос к метрикам не прошёл';
   }
 };
 
+const hasViews = computed(() => viewsStatus.value === 'ok');
+
 const postViews = (post: Post) => views.value[`/post/${post.slug}`] ?? 0;
+
+// Подсказка при наведении на заголовок колонки — почему цифр нет
+const viewsHint = computed(() => {
+  switch (viewsStatus.value) {
+    case 'not-configured':
+      return 'Umami не настроен на бэкенде: задайте UMAMI_BASE_URL и UMAMI_WEBSITE_ID';
+    case 'auth-failed':
+      return 'Не удалось войти в Umami API: проверьте UMAMI_USERNAME и UMAMI_PASSWORD';
+    case 'request-failed':
+      return `Umami ответил ошибкой${viewsError.value ? `: ${viewsError.value}` : ''}`;
+    default:
+      return undefined;
+  }
+});
 
 const fetchPosts = async () => {
   loading.value = true;
@@ -201,6 +224,13 @@ const columns: TableColumn<Post>[] = [
     header: 'Просмотры',
     meta: { class: { th: 'w-28 text-right', td: 'w-28 text-right' } },
     cell: ({ row }) => {
+      // пока цифр нет — показываем «—», чтобы не путать с реальным нулём
+      if (!hasViews.value) {
+        return h('div', { class: 'whitespace-nowrap' }, [
+          h('p', { class: 'font-medium text-dimmed' }, '—'),
+          h('p', { class: 'text-xs text-dimmed' }, `за ${viewsDays.value} дн.`),
+        ]);
+      }
       const count = postViews(row.original);
       return h('div', { class: 'whitespace-nowrap' }, [
         h('p', { class: 'tabular-nums font-medium text-highlighted' }, count.toLocaleString('ru-RU')),
@@ -266,6 +296,15 @@ useHead({ title: 'НОМБ | Новости' });
     :event-create="() => navigateTo('/post/admin')"
   >
     <template #filters>
+      <UBadge
+        v-if="viewsHint"
+        :label="`Просмотры: ${viewsHint}`"
+        icon="i-lucide-triangle-alert"
+        color="warning"
+        variant="subtle"
+        size="sm"
+        class="max-w-xs normal-case"
+      />
       <UTabs v-model="filters.status" :items="statusItems" :content="false" size="sm" />
       <USelect v-model="filters.sort" :items="sortItems" size="sm" class="w-44" />
     </template>
