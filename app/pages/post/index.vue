@@ -27,18 +27,19 @@ const loading = ref(false);
 const departmentTitles = ref<Record<string, string>>({});
 const counts = reactive({ all: 0, published: 0 });
 
-// Просмотры за 30 дней: `/post/<slug>` → число. Если Umami не настроен или
+// Просмотры за всё время: `/post/<slug>` → число. Если Umami не настроен или
 // недоступен — показываем «—» и причину в шапке колонки, а не ложные нули.
 const views = ref<Record<string, number>>({});
-const viewsDays = ref(30);
 const viewsStatus = ref<ViewsStatus>('ok');
 const viewsError = ref<string>();
 
+// 0 = «всё время» (Umami: startAt=0)
+const VIEWS_DAYS = 0;
+
 const fetchViews = async () => {
   try {
-    const res = await metricsApi.getViews(30);
+    const res = await metricsApi.getViews(VIEWS_DAYS);
     views.value = res?.views ?? {};
-    viewsDays.value = res?.days ?? 30;
     viewsStatus.value = res?.status ?? 'ok';
     viewsError.value = res?.error;
   } catch {
@@ -228,13 +229,13 @@ const columns: TableColumn<Post>[] = [
       if (!hasViews.value) {
         return h('div', { class: 'whitespace-nowrap' }, [
           h('p', { class: 'font-medium text-dimmed' }, '—'),
-          h('p', { class: 'text-xs text-dimmed' }, `за ${viewsDays.value} дн.`),
+          h('p', { class: 'text-xs text-dimmed' }, 'за всё время'),
         ]);
       }
       const count = postViews(row.original);
       return h('div', { class: 'whitespace-nowrap' }, [
         h('p', { class: 'tabular-nums font-medium text-highlighted' }, count.toLocaleString('ru-RU')),
-        h('p', { class: 'text-xs text-dimmed' }, `за ${viewsDays.value} дн.`),
+        h('p', { class: 'text-xs text-dimmed' }, 'за всё время'),
       ]);
     },
   },
