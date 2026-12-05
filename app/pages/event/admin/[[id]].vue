@@ -37,6 +37,17 @@ const form = reactive({
 // shallowRef: у классов @internationalized/date приватные поля, ref их «разворачивает»
 const eventDate = shallowRef<CalendarDate>(today(getLocalTimeZone()));
 const eventTime = shallowRef<Time>(new Time(12, 0));
+// Время окончания необязательное: включается переключателем, тогда хранится
+const eventTimeEnd = shallowRef<Time>(new Time(13, 0));
+const hasEndTime = ref(false);
+
+/** «18:30» из «…T18:30:00.000Z» — без перевода поясов, как eventTime */
+const parseTimePart = (value: string) => {
+  const time = value.split('T')[1] ?? '';
+  const [hour, minute] = time.split(':').map(Number);
+  if (hour == null || minute == null || Number.isNaN(hour)) return null;
+  return new Time(hour, minute);
+};
 
 const parseEventTime = (value: string) => {
   const [date = '', time = ''] = value.split('T');
@@ -46,9 +57,17 @@ const parseEventTime = (value: string) => {
   if (hour != null && minute != null && !Number.isNaN(hour)) eventTime.value = new Time(hour, minute);
 };
 
+const parseEventTimeEnd = (value?: string | null) => {
+  const time = value ? parseTimePart(value) : null;
+  hasEndTime.value = !!time;
+  if (time) eventTimeEnd.value = time;
+};
+
 const pad = (value: number) => String(value).padStart(2, '0');
 const toEventTime = (date: CalendarDate) =>
   `${date.toString()}T${pad(eventTime.value.hour)}:${pad(eventTime.value.minute)}:00.000Z`;
+const toEventTimeEnd = (date: CalendarDate) =>
+  `${date.toString()}T${pad(eventTimeEnd.value.hour)}:${pad(eventTimeEnd.value.minute)}:00.000Z`;
 
 const loaded = ref<IEvent>();
 const loadError = ref(false);
@@ -76,6 +95,7 @@ if (sourceId) {
       isPushkin: !!data.isPushkin,
     });
     if (data.eventTime) parseEventTime(data.eventTime);
+    parseEventTimeEnd(data.eventTimeEnd);
   } catch {
     if (isUpdate) loadError.value = true;
     else toast.add({ title: 'Не удалось загрузить событие для копии', color: 'error' });
@@ -128,14 +148,17 @@ const { isDirty, markSaved, onError, draft } = useEntityForm({
     ...form,
     date: eventDate.value.toString(),
     time: eventTime.value.toString(),
+    endTime: hasEndTime.value ? eventTimeEnd.value.toString() : undefined,
     range: rangeEnd.value?.toString(),
   }),
   draft: {
     key: `event:${eventId ?? (copyFromId ? `copy:${copyFromId}` : 'new')}`,
-    restore: ({ date, time, range, ...fields }) => {
+    restore: ({ date, time, endTime, range, ...fields }) => {
       Object.assign(form, fields);
       if (date) eventDate.value = parseDate(date);
       if (time) eventTime.value = parseTime(time);
+      hasEndTime.value = !!endTime;
+      if (endTime) eventTimeEnd.value = parseTime(endTime);
       if (range) {
         isRange.value = true;
         nextTick(() => (rangeEnd.value = parseDate(range)));
@@ -173,6 +196,14 @@ const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
 const formatDate = (date: CalendarDate) => dateFormatter.format(date.toDate('UTC'));
 
 const isPast = computed(() => eventDate.value.compare(today(getLocalTimeZone())) < 0);
+
+/** Окончание не позже начала — подсказываем, но не блокируем сохранение */
+const endTimeHelp = computed(() => {
+  if (!hasEndTime.value) return undefined;
+  const start = eventTime.value.hour * 60 + eventTime.value.minute;
+  const end = eventTimeEnd.value.hour * 60 + eventTimeEnd.value.minute;
+  return end <= start ? 'Время окончания должно быть позже начала' : undefined;
+});
 
 /** «вт, 21 октября 2026 г., 18:30» — из «наивной» строки eventTime */
 const formatEventTime = (value: string) => {
@@ -245,6 +276,8 @@ const onSubmit = async () => {
     // пустое поле — ссылки нет; сервер принимает null и сохраняет NULL
     ticketUrl: form.ticketUrl.trim() || null,
     isPushkin: !!form.isPushkin,
+    // окончание не указывали — очищаем; сервер принимает null
+    eventTimeEnd: hasEndTime.value ? toEventTimeEnd(eventDate.value) : null,
   };
 
   try {
@@ -418,6 +451,21 @@ useHead({ title: isUpdate ? 'НОМБ | Редактирование событ�
                 <UInputTime v-model="eventTime" :hour-cycle="24" class="w-full" />
               </UFormField>
             </div>
+
+            <USwitch
+              v-model="hasEndTime"
+              label="Указать время окончания"
+              description="Показывается на сайте: «15:00 – 16:30»"
+            />
+
+            <UFormField
+              v-if="hasEndTime"
+              label="Окончание"
+              :help="endTimeHelp"
+              :ui="{ help: endTimeHelp ? 'text-warning' : undefined }"
+            >
+              <UInputTime v-model="eventTimeEnd" :hour-cycle="24" class="w-full" />
+            </UFormField>
 
             <template v-if="!isUpdate">
               <USwitch

@@ -9,6 +9,8 @@ export interface IEvent {
   age: number;
   place: string;
   eventTime: string;
+  /** Время окончания (необязательное); null — не указано */
+  eventTimeEnd?: string | null;
   /** null — тип не указан (старые события); сайт угадывает его по названию */
   category?: EventCategory | null;
   isDeleted: boolean;

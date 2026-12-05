@@ -72,6 +72,13 @@ const todayKey = (() => {
   return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
 })();
 
+/** «15:00 – 16:30» — время начала и, если указано, окончания (без перевода поясов) */
+const timeLabel = (event: IEvent) => {
+  const start = parts(event.eventTime).time;
+  const [hour = '', minute = ''] = (event.eventTimeEnd ?? '').split('T')[1]?.split(':') ?? [];
+  return hour && minute ? `${start} – ${hour}:${minute}` : start;
+};
+
 const timing = (value: string) => {
   const diff = Math.round((parts(value).key - todayKey) / 86_400_000);
   if (diff === 0) return { label: 'Сегодня', color: 'primary' as const };
@@ -125,7 +132,7 @@ const columns: TableColumn<IEvent>[] = [
           h('span', { class: 'text-[11px] uppercase text-muted' }, p.month),
         ]),
         h('div', { class: 'text-sm leading-tight' }, [
-          h('p', { class: 'font-medium tabular-nums text-default' }, p.time),
+          h('p', { class: 'font-medium tabular-nums text-default' }, timeLabel(row.original)),
           h('p', { class: 'text-xs text-muted' }, `${p.weekday}, ${p.year}`),
         ]),
       ]);
