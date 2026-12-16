@@ -20,9 +20,16 @@ export default defineNuxtConfig({
   // Иконки берутся из локальных пакетов @iconify-json/*, а не с api.iconify.design:
   // админка — SPA, и без локальных коллекций в браузере остаётся `[Icon] failed to load icon …`.
   icon: {
+    // Админка — SPA (ssr: false): без явного provider модуль сам ставит 'iconify'
+    // и ходит на api.iconify.design. 'server' раздаёт иконки локально через
+    // /api/_nuxt_icon/* из @iconify-json/*.
+    provider: 'server',
     mode: 'svg',
     serverBundle: {
       collections: ['heroicons', 'lucide', 'mdi', 'iconoir', 'solar', 'hugeicons', 'material-symbols'],
+    },
+    clientBundle: {
+      scan: true,
     },
   },
   vite: {

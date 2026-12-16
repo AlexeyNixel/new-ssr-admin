@@ -65,7 +65,7 @@ const navGroups: NavGroup[] = [
       {
         label: 'Книги',
         link: '/book',
-        icon: 'i-heroicons:book-open',
+        icon: 'i-heroicons-book-open',
       },
       {
         label: 'Сборники книг',
@@ -111,7 +111,7 @@ const navGroups: NavGroup[] = [
       {
         label: 'Клубы',
         link: '/club',
-        icon: 'iconoir:community',
+        icon: 'i-iconoir-community',
       },
     ],
   },
@@ -127,7 +127,7 @@ const navGroups: NavGroup[] = [
       {
         label: 'Навигация',
         link: '/navigation',
-        icon: 'i-heroicons:bars-arrow-down',
+        icon: 'i-heroicons-bars-arrow-down',
       },
       {
         label: 'Точки на карте',
