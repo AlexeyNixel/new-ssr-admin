@@ -17,6 +17,14 @@ export default defineNuxtConfig({
       colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'purple'],
     },
   },
+  // Иконки берутся из локальных пакетов @iconify-json/*, а не с api.iconify.design:
+  // админка — SPA, и без локальных коллекций в браузере остаётся `[Icon] failed to load icon …`.
+  icon: {
+    mode: 'svg',
+    serverBundle: {
+      collections: ['heroicons', 'lucide', 'mdi', 'iconoir', 'solar', 'hugeicons', 'material-symbols'],
+    },
+  },
   vite: {
     server: {
       proxy: {
