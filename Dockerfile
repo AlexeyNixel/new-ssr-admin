@@ -19,6 +19,9 @@ ENV NUXT_PUBLIC_API_BASE=$NUXT_PUBLIC_API_BASE
 ARG NUXT_PUBLIC_SITE_URL=https://infomania.ru
 ENV NUXT_PUBLIC_SITE_URL=$NUXT_PUBLIC_SITE_URL
 
+# Сборка Nuxt с иконками (serverBundle + clientBundle.scan) упирается в дефолтный
+# heap Node ~2 ГБ — поднимаем лимит, иначе `Reached heap limit` (exit 134).
+ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN npx nuxt build
 
 # ---------- Запуск ----------
